@@ -18,6 +18,7 @@ import matplotlib
 matplotlib.use('TkAgg')
 import matplotlib.pyplot as plt
 import matplotlib.cm as cm
+import time
 
 from get_data import get_dataset
 
@@ -56,6 +57,83 @@ def myRP(dataset, k):
 
 #     # 2. Fit and transform
 #     return tsne.fit_transform(dataset)
+
+def terminalembeddingtestrun():
+    n = 11
+    m = 5
+    d = 50
+    freqs = 5
+    t_range = 5
+    component_counts = [5,10,20] 
+
+    
+    #generate points
+    dataset = np.zeros((n*m,d))
+    for i in range(n):
+        for j in range(m):
+            for k in range(d):
+                val = np.random.normal(0, 1)
+                dataset[i*j+j,k] = val
+                #print("Row ", i+j)
+    
+    #print(dataset[6*5])
+    distance = np.zeros(n-1)
+    for i in range(n-1):
+        distance[i] = frechet(dataset, i*5, (n-1)*5, 5)
+        #print(dataset[i*5])
+        #print("Distance at ", i,":", distance[i])
+    
+    length = len(component_counts)
+    DIST=np.zeros((length, n-1))
+    ERP=np.zeros((length, n-1))
+    
+                
+    for i in range(len(component_counts)):
+        query = dataset[10*5 : 11*5 + 1].copy()
+        terminals = np.concatenate((dataset[:10*5], dataset[11*5 + 1:]), axis=0)
+
+        
+        U, S, Vh = np.linalg.svd(terminals, full_matrices=True)
+        embeddedquery = np.dot(np.dot(query,Vh),Vh.T)
+#       print("shape of embedded", embeddedquery.shape)
+        difference = query - embeddedquery
+        dataset[-len(difference):, :] -= difference
+#       print("shape of difference", difference.shape)
+#       print("shape of U", U.shape)
+
+        
+        U, S, Vh = np.linalg.svd(difference, full_matrices=True)
+        S = np.ones(5)
+        Sigma = np.zeros((m, d))
+        np.fill_diagonal(Sigma, S)
+        A = U @ Sigma @ Vh
+
+        difference = np.dot(difference,A.T)
+        
+        diff = np.zeros((n*m,m))
+        diff[-len(difference):, :] += difference
+        datasetRP = myRP(dataset, component_counts[i])
+        datasetRP = np.hstack((datasetRP, diff))
+        for j in range(n-1):
+            DIST[i,j] = frechet(datasetRP, j*5, 10*5, 5)
+            print("Distance",DIST[i,j])
+            if DIST[i,j]==0.0:
+                ERP[i,j] = 1
+            else:
+                ERP[i,j] = max(distance[j]/DIST[i,j],DIST[i,j]/distance[j]) 
+            print("Error",ERP[i,j])
+        
+    
+    for i in range(len(component_counts)):
+        print("Average error with ", component_counts[i], " dimensions: ", np.mean(ERP[i]))
+        print("Maximum error with ", component_counts[i], " dimensions: ", np.max(ERP[i]))
+    errors = np.zeros((len(component_counts),2))
+    for i in range(len(component_counts)):
+        errors[i] = [np.mean(ERP[i]),np.max(ERP[i])]
+    print(errors)
+    
+    return errors
+
 
 def frechet(dataset, i, j, m):
     # Calculate the frechet distance between two curves.
@@ -453,6 +531,65 @@ def frechet(dataset, i, j, m):
 
 #     plt.show()
 
+
+
+
+
+if __name__ == '__main__':
+    component_counts = [5,10,20] 
+    errors = np.zeros((3,2))
+    for i in range(10):
+         temp = terminalembeddingtestrun()
+         for j in range(3):
+             errors[j,0] += temp[j,0]
+             if errors[j,1] < 10*temp[j,1]:
+                 errors[j,1] = 10*temp[j,1]
+             
+    errors = errors.astype(float)
+    errors /= 10
+    for i in range(len(component_counts)):
+        print("Average error with ", component_counts[i], " dimensions: ", errors[i,0])
+        print("Maximum error with ", component_counts[i], " dimensions: ", errors[i,1])
+
+'''
+if __name__ == '__main__':
+    n = 500
+    m = 10
+    freqs = 5
+    t_range = 5
+    component_counts = [5, 10, 20, 50, 100] 
+
+    dataset = get_dataset('greenhouse', n, m, freqs, t_range)
+    
+    print("Dataset read successfully: ", dataset)
+    
+    #print("testing MDS")
+    #datasetTSNE = myMDS(dataset,10)
+
+    print("dimension reduction:")
+    
+    
+    start_time = time.perf_counter()
+    
+    for i in range(len(component_counts)):
+        datasetPCA = myPCA(dataset, component_counts[i])
+                        
+    end_time = time.perf_counter()
+    durationPCA = end_time - start_time
+
+    print(f"The task took {durationPCA:.4f} seconds.")
+    
+    start_time = time.perf_counter()
+    
+    for i in range(len(component_counts)):
+        datasetRP = myRP(dataset, component_counts[i])
+                        
+    end_time = time.perf_counter()
+    durationRP = end_time - start_time
+    print(f"The task took {durationRP:.4f} seconds.")
+'''
+
+'''
 if __name__ == '__main__':
     n = 500
     m = 10
@@ -596,3 +733,4 @@ if __name__ == '__main__':
     # #     check_coreset('metro', n, m, freqs, t_range)
     # #     check_coreset('drinking', n, m, freqs, t_range)
     # #     check_coreset('human_activity', n, m, freqs, t_range)
+'''
